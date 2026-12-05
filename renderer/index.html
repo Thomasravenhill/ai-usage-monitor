@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Usage Monitor</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round">
+          <path d="M4.9 17.5a8.5 8.5 0 1 1 14.2 0"/><path d="M12 13.5l4-4.5"/><circle cx="12" cy="13.5" r="1.4" fill="#fff" stroke="none"/>
+        </svg>
+      </span>
+      <h1>AI Usage Monitor</h1>
+      <span class="badge" id="plan" hidden></span>
+    </div>
+    <div class="top-actions">
+      <span class="muted" id="updated">Loading…</span>
+      <button type="button" class="btn" id="refresh" title="Refresh now">Refresh</button>
+      <label class="switch" title="Keep this window above other windows">
+        <input type="checkbox" id="pin"> <span>Always on top</span>
+      </label>
+      <label class="switch" id="startup-wrap" title="Open automatically when Windows starts">
+        <input type="checkbox" id="startup"> <span>Start with Windows</span>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <div class="banner" id="banner" role="status" hidden></div>
+
+    <section aria-labelledby="limits-h">
+      <div class="section-head">
+        <h2 id="limits-h">Claude plan limits</h2>
+        <span class="muted" id="limits-updated"></span>
+      </div>
+      <div class="limits" id="limits"></div>
+    </section>
+
+    <div class="filters" role="toolbar" aria-label="Filters">
+      <div class="seg" role="radiogroup" aria-label="Show">
+        <span class="seg-label">Show</span>
+        <button type="button" role="radio" data-measure="cost">API cost</button>
+        <button type="button" role="radio" data-measure="tokens">Tokens</button>
+      </div>
+      <div class="seg" role="radiogroup" aria-label="Date range for charts and tables">
+        <span class="seg-label">Range</span>
+        <button type="button" role="radio" data-range="7">7 days</button>
+        <button type="button" role="radio" data-range="30">30 days</button>
+        <button type="button" role="radio" data-range="90">90 days</button>
+      </div>
+    </div>
+
+    <section aria-labelledby="cc-h">
+      <div class="section-head">
+        <h2 id="cc-h">Claude Code usage</h2>
+        <span class="muted">Cost = what this usage would cost at Anthropic API prices. Your plan is a flat subscription.</span>
+      </div>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Last 24 hours</h3>
+          <p class="muted" id="hourly-sub">By hour</p>
+        </div>
+      </div>
+      <div class="chart" id="hourly"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h3>Daily usage by model</h3>
+          <p class="muted" id="daily-sub"></p>
+        </div>
+        <button type="button" class="btn ghost small" id="daily-toggle" aria-pressed="false">Show table</button>
+      </div>
+      <div class="legend" id="daily-legend"></div>
+      <div class="chart" id="daily"></div>
+      <div class="table-wrap" id="daily-table" hidden></div>
+    </section>
+
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head"><h3>Projects</h3><p class="muted range-note"></p></div>
+        <div class="table-wrap" id="projects"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>Models</h3><p class="muted range-note"></p></div>
+        <div class="table-wrap" id="models"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><h3>Recent sessions</h3><p class="muted range-note"></p></div>
+      <div class="table-wrap" id="sessions"></div>
+    </section>
+
+    <footer class="muted" id="footer"></footer>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <script src="web-shim.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

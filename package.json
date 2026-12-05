@@ -1,0 +1,54 @@
+{
+  "name": "ai-usage-monitor",
+  "productName": "AI Usage Monitor",
+  "version": "1.0.0",
+  "description": "Local desktop dashboard for Claude Code usage and Claude plan limits. No cloud, no database.",
+  "main": "src/main.js",
+  "private": true,
+  "license": "MIT",
+  "author": "Thomasravenhill",
+  "homepage": "https://github.com/Thomasravenhill/ai-usage-monitor",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Thomasravenhill/ai-usage-monitor.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "icon": "node scripts/make-icon.js",
+    "check": "node scripts/check-collector.js",
+    "preview": "node scripts/preview-server.js",
+    "dist": "node scripts/make-icon.js && electron-builder --win nsis",
+    "dist:dir": "node scripts/make-icon.js && electron-builder --win dir"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "local.ai-usage-monitor",
+    "productName": "AI Usage Monitor",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "AI-Usage-Monitor-Setup-${version}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Usage Monitor"
+    }
+  }
+}

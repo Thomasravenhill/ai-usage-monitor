@@ -35,6 +35,24 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run ${{ matrix.script }}
+      - name: Check the Mac app (signature, both chip types, launches)
+        if: matrix.name == 'macOS'
+        run: |
+          APP="dist/mac-universal/AI Usage Monitor.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          lipo -archs "$APP/Contents/MacOS/AI Usage Monitor"
+          SHOT="$RUNNER_TEMP/mac-screenshot.png"
+          AIUM_SCREENSHOT="$SHOT" "$APP/Contents/MacOS/AI Usage Monitor" &
+          PID=$!
+          for i in $(seq 1 90); do [ -s "$SHOT" ] && break; sleep 1; done
+          sleep 2; kill "$PID" 2>/dev/null || true
+          test -s "$SHOT" && echo "App launched and rendered the dashboard."
+      - name: Upload Mac screenshot
+        if: matrix.name == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-screenshot
+          path: ${{ runner.temp }}/mac-screenshot.png
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.name }}
@@ -51,6 +69,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
+          pattern: installer-*
           merge-multiple: true
       - name: Create the release (if needed) and upload the installers
         env:

@@ -80,6 +80,10 @@ h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 }
 .top-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 
+/* macOS: the title bar is hidden, so the top bar holds the window buttons and can be dragged */
+.platform-darwin .topbar { padding-left: 92px; -webkit-app-region: drag; user-select: none; }
+.platform-darwin .topbar button, .platform-darwin .topbar label, .platform-darwin .topbar input { -webkit-app-region: no-drag; }
+
 .btn {
   font: inherit; font-size: 13px; font-weight: 600; color: #fff; cursor: pointer;
   background: linear-gradient(180deg, #33a0ff 0%, var(--accent) 100%);

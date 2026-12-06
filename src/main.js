@@ -6,6 +6,8 @@ const { Collector } = require('./collector');
 const { buildSnapshot } = require('./snapshot');
 const { fetchLimits } = require('./limits');
 
+const IS_MAC = process.platform === 'darwin';
+const LOGIN_LABEL = IS_MAC ? 'Open at login' : 'Start with Windows';
 const LOG_POLL_MS = 15 * 1000;          // re-read Claude Code logs (cheap: only new bytes)
 const LIMITS_POLL_MS = 3 * 60 * 1000;   // plan limits; matches roughly what /usage would cost
 
@@ -14,7 +16,7 @@ if (process.env.AIUM_SCREENSHOT) app.setPath('userData', path.join(require('os')
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
-// ---------- settings (stored in %APPDATA%\AI Usage Monitor\settings.json) ----------
+// ---------- settings (Windows: %APPDATA%\AI Usage Monitor\settings.json, macOS: ~/Library/Application Support/AI Usage Monitor/) ----------
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const DEFAULTS = { alwaysOnTop: false, openAtLogin: false, rangeDays: 30, measure: 'cost', bounds: null };
 let settings = { ...DEFAULTS };
@@ -33,6 +35,8 @@ let limitsTimer = null, resetTimer = null;
 
 const iconPath = path.join(__dirname, '..', 'build', 'icon.png');
 const appIcon = () => (fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty());
+// macOS menu bar wants a black-and-transparent "template" image (it recolors it for light/dark menu bars).
+const trayTemplatePath = path.join(__dirname, '..', 'build', 'trayTemplate.png');
 
 function boundsOnScreen(b) {
   if (!b) return false;
@@ -52,6 +56,8 @@ function createWindow() {
     title: 'AI Usage Monitor',
     icon: appIcon(),
     autoHideMenuBar: true,
+    // macOS: hide the title bar but keep the traffic-light buttons, inset into the dashboard's top bar
+    ...(IS_MAC ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 24 } } : {}),
     alwaysOnTop: settings.alwaysOnTop,
     show: false,
     webPreferences: {
@@ -79,7 +85,7 @@ function createWindow() {
   win.on('maximize', remember);
   win.on('unmaximize', remember);
 
-  // Closing the window keeps the app in the tray; quit from the tray menu.
+  // Closing the window keeps the app running in the tray / menu bar; quit from its menu (or Cmd+Q on a Mac).
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
 }
 
@@ -115,15 +121,22 @@ function rebuildTray() {
     { label: 'Refresh now', click: () => refreshAll(true) },
     { type: 'separator' },
     { label: 'Always on top', type: 'checkbox', checked: settings.alwaysOnTop, click: (i) => setAlwaysOnTop(i.checked) },
-    { label: 'Start with Windows', type: 'checkbox', checked: settings.openAtLogin, enabled: app.isPackaged, click: (i) => setOpenAtLogin(i.checked) },
+    { label: LOGIN_LABEL, type: 'checkbox', checked: settings.openAtLogin, enabled: app.isPackaged, click: (i) => setOpenAtLogin(i.checked) },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
 }
 
 function createTray() {
-  const img = appIcon();
-  tray = new Tray(img.isEmpty() ? img : img.resize({ width: 16, height: 16 }));
+  let img;
+  if (IS_MAC && fs.existsSync(trayTemplatePath)) {
+    img = nativeImage.createFromPath(trayTemplatePath);   // also loads trayTemplate@2x.png
+    img.setTemplateImage(true);
+  } else {
+    img = appIcon();
+    if (!img.isEmpty()) img = img.resize({ width: 16, height: 16 });
+  }
+  tray = new Tray(img);
   tray.on('click', () => (win && win.isVisible() && win.isFocused() ? win.hide() : showWindow()));
   rebuildTray();
 }
@@ -137,9 +150,9 @@ async function refreshLogs() {
   try { if (await collector.scan()) notify(); } catch (e) { console.error('log scan failed', e); }
 }
 
-async function refreshLimits() {
+async function refreshLimits(force = false) {
   clearTimeout(resetTimer);
-  const next = await fetchLimits().catch((e) => ({ status: 'error', message: String(e.message || e), limits: [], fetchedAt: Date.now() }));
+  const next = await fetchLimits({ force: force === true }).catch((e) => ({ status: 'error', message: String(e.message || e), limits: [], fetchedAt: Date.now() }));
   // Keep showing the last good numbers if a later check fails.
   if (next.status === 'ok' || !limits.limits.length) limits = next;
   else limits = { ...limits, status: next.status, message: next.message };
@@ -148,7 +161,7 @@ async function refreshLimits() {
   // When a limit is due to reset, check again just after, so the dashboard drops to 0% promptly.
   const soonest = Math.min(...limits.limits.map((l) => l.resetsAt || Infinity).filter((t) => t > Date.now()));
   if (Number.isFinite(soonest) && soonest - Date.now() < LIMITS_POLL_MS) {
-    resetTimer = setTimeout(refreshLimits, soonest - Date.now() + 20000);
+    resetTimer = setTimeout(() => refreshLimits(false), soonest - Date.now() + 20000);
   }
 }
 
@@ -156,7 +169,7 @@ let lastManual = 0;
 async function refreshAll(manual) {
   if (manual && Date.now() - lastManual < 10000) { await refreshLogs(); return; } // don't hammer the API
   if (manual) lastManual = Date.now();
-  await Promise.all([refreshLogs(), refreshLimits()]);
+  await Promise.all([refreshLogs(), refreshLimits(!!manual)]);
 }
 
 // ---------- IPC ----------
@@ -164,7 +177,8 @@ ipcMain.handle('snapshot:get', (_e, rangeDays) => {
   const days = [7, 30, 90].includes(rangeDays) ? rangeDays : settings.rangeDays;
   return { ...buildSnapshot(collector, days), limits, scanning: collector.scanning };
 });
-ipcMain.handle('settings:get', () => ({ ...settings, canStartWithWindows: app.isPackaged }));
+const settingsView = () => ({ ...settings, canStartWithWindows: app.isPackaged, loginLabel: LOGIN_LABEL, platform: process.platform });
+ipcMain.handle('settings:get', () => settingsView());
 ipcMain.handle('settings:set', (_e, patch) => {
   if (!patch || typeof patch !== 'object') return settings;
   if ('alwaysOnTop' in patch) setAlwaysOnTop(patch.alwaysOnTop);
@@ -172,12 +186,13 @@ ipcMain.handle('settings:set', (_e, patch) => {
   if ([7, 30, 90].includes(patch.rangeDays)) settings.rangeDays = patch.rangeDays;
   if (['cost', 'tokens'].includes(patch.measure)) settings.measure = patch.measure;
   saveSettings();
-  return { ...settings, canStartWithWindows: app.isPackaged };
+  return settingsView();
 });
 ipcMain.handle('refresh:now', () => refreshAll(true));
 
 // ---------- lifecycle ----------
 app.on('second-instance', showWindow);
+app.on('activate', showWindow);            // macOS: clicking the Dock icon brings the window back
 app.on('before-quit', () => { quitting = true; });
 app.on('window-all-closed', (e) => e.preventDefault());
 
@@ -189,7 +204,7 @@ app.whenReady().then(async () => {
   createTray();
   await refreshAll(false);
   setInterval(refreshLogs, LOG_POLL_MS);
-  limitsTimer = setInterval(refreshLimits, LIMITS_POLL_MS);
+  limitsTimer = setInterval(() => refreshLimits(false), LIMITS_POLL_MS);
 
   // Test hook: AIUM_SCREENSHOT=<file.png> saves a screenshot of the full page, then quits.
   if (process.env.AIUM_SCREENSHOT) {

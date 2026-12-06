@@ -1,8 +1,8 @@
 {
   "name": "ai-usage-monitor",
   "productName": "AI Usage Monitor",
-  "version": "1.0.0",
-  "description": "Local desktop dashboard for Claude Code usage and Claude plan limits. No cloud, no database.",
+  "version": "1.1.0",
+  "description": "Desktop dashboard (Windows and macOS) for Claude Code usage and Claude plan limits. No cloud, no database.",
   "main": "src/main.js",
   "private": true,
   "license": "MIT",
@@ -18,7 +18,9 @@
     "check": "node scripts/check-collector.js",
     "preview": "node scripts/preview-server.js",
     "dist": "node scripts/make-icon.js && electron-builder --win nsis",
-    "dist:dir": "node scripts/make-icon.js && electron-builder --win dir"
+    "dist:win": "node scripts/make-icon.js && electron-builder --win nsis --publish never",
+    "dist:mac": "node scripts/make-icon.js && electron-builder --mac dmg --universal --publish never",
+    "dist:dir": "node scripts/make-icon.js && electron-builder --dir"
   },
   "devDependencies": {
     "electron": "^39.0.0",
@@ -35,6 +37,8 @@
       "src/**/*",
       "renderer/**/*",
       "build/icon.png",
+      "build/trayTemplate.png",
+      "build/trayTemplate@2x.png",
       "package.json"
     ],
     "win": {
@@ -49,6 +53,26 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "AI Usage Monitor"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.developer-tools",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "darkModeSupport": true
+    },
+    "dmg": {
+      "artifactName": "AI-Usage-Monitor-${version}-mac.${ext}",
+      "title": "AI Usage Monitor"
     }
   }
 }

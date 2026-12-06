@@ -305,7 +305,8 @@
       $('startup').checked = !!state.settings.openAtLogin;
       $('startup').disabled = !state.settings.canStartWithWindows;
       $('startup-wrap').classList.toggle('disabled', !state.settings.canStartWithWindows);
-      $('startup-wrap').title = state.settings.canStartWithWindows ? 'Open automatically when Windows starts' : 'Available in the installed app';
+      $('startup-wrap').title = state.settings.canStartWithWindows ? 'Open automatically when you sign in to your computer' : 'Available in the installed app';
+      if (state.settings.loginLabel) $('startup-label').textContent = state.settings.loginLabel;
     }
   }
 
@@ -337,6 +338,7 @@
   }
 
   async function init() {
+    document.body.classList.add('platform-' + (window.monitor.platform || 'web'));
     state.settings = await window.monitor.getSettings();
     state.range = state.settings.rangeDays || 30;
     state.measure = state.settings.measure || 'cost';
